@@ -1,0 +1,546 @@
+﻿<style>
+    /* Scope all styles to ONLY the calculator so it doesn't break the WP Theme */
+    #pool-calculator-app {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        line-height: 1.6;
+        color: #1f2937;
+        background-color: #f9fafb;
+        padding: 2rem 1rem;
+        border-radius: 8px;
+    }
+
+    #pool-calculator-app * {
+        box-sizing: border-box;
+    }
+
+    #pool-calculator-app .container {
+        max-width: 64rem;
+        margin: 0 auto;
+    }
+
+    #pool-calculator-app .header { text-align: center; margin-bottom: 2rem; }
+    #pool-calculator-app .header h1 { font-size: 1.875rem; font-weight: 700; color: #111827; margin-bottom: 1rem; line-height: 1.2; }
+    #pool-calculator-app .header p { font-size: 1.125rem; color: #6b7280; }
+
+    #pool-calculator-app .loading-container { background: white; border-radius: 0.5rem; box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1); padding: 1.5rem; margin-bottom: 2rem; display: none; }
+    #pool-calculator-app .loading-container.show { display: block; }
+    #pool-calculator-app .loading-content { display: flex; align-items: center; justify-content: center; }
+    #pool-calculator-app .loading-spinner { width: 1.5rem; height: 1.5rem; border: 2px solid #2563eb; border-top-color: transparent; border-radius: 50%; margin-right: 0.75rem; animation: spin 1s linear infinite; }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+    #pool-calculator-app .calculator-grid { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+    @media (min-width: 768px) { #pool-calculator-app .calculator-grid { grid-template-columns: 1fr 1fr; } }
+
+    #pool-calculator-app .card, #pool-calculator-app .results-card { background: white; border-radius: 0.5rem; box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1); padding: 1.7rem; display: flex; flex-direction: column; }
+    #pool-calculator-app .card form { flex: 1; display: flex; flex-direction: column; }
+    #pool-calculator-app .results-placeholder { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    #pool-calculator-app .card h2 { font-size: 1.25rem; font-weight: 600; margin-bottom: 1rem; }
+    #pool-calculator-app .card h5 { font-weight: 600; margin-bottom: 0.5rem; margin-top: 1.5rem; }
+
+    #pool-calculator-app .form-group { margin-bottom: 1rem; }
+    #pool-calculator-app .form-label { display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.5rem; }
+    #pool-calculator-app .required { color: #ef4444; }
+    #pool-calculator-app .form-input, #pool-calculator-app .form-select { width: 100%; padding: 0.5rem 0.75rem; border: 1px solid #d1d5db; border-radius: 0.375rem; font-size: 1rem; }
+    #pool-calculator-app .form-select { appearance: none; -webkit-appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%236b7280' d='M6 8L1 3h10z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 1rem center; padding-right: 2.5rem; }
+
+    #pool-calculator-app .btn-link { display: flex; align-items: center; justify-content: center; background-color: #3b82f6; color: white; width: 100%; height: 2.5rem; margin-top: auto; border: none; border-radius: 0.375rem; font-weight: 500; cursor: pointer; text-align: center; text-decoration: none; font-size: 1rem; font-family: inherit; }
+    #pool-calculator-app .btn-link:hover { background-color: #2563eb; }
+    #pool-calculator-app .form-help { margin-top: 0.25rem; font-size: 0.875rem; color: #6b7280; }
+
+    #pool-calculator-app .dimensions-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    #pool-calculator-app .checkbox-container { display: flex; align-items: center; margin-top: 1rem; }
+    #pool-calculator-app .checkbox { width: 1rem; height: 1rem; margin-right: 0.5rem; }
+
+
+    #pool-calculator-app .results-placeholder { text-align: center; color: #6b7280; }
+    #pool-calculator-app .results-placeholder svg { width: 3rem; height: 3rem; margin: 0 auto 0.75rem; color: #d1d5db; }
+
+    #pool-calculator-app .alert { border-radius: 0.5rem; padding: 0.8rem; margin-bottom: 1rem; }
+    #pool-calculator-app .alert-blue { background-color: #eff6ff; border: 1px solid #bfdbfe; }
+    #pool-calculator-app .alert-green { background-color: #f0fdf4; border: 1px solid #bbf7d0; }
+    #pool-calculator-app .alert-red { background-color: #fef2f2; border: 1px solid #fecaca; }
+    #pool-calculator-app .alert h3 { font-size: 1.125rem; font-weight: 600; margin-bottom: 0.5rem; margin-top: 0; }
+    #pool-calculator-app .alert-row { display: flex; justify-content: space-between; margin-top: 0.3rem; }
+    #pool-calculator-app .alert-price { font-size: 1.125rem; font-weight: 700; color: #166534; }
+    #pool-calculator-app .alert-separator { border-top: 1px solid #e5e7eb; margin: 0.5rem 0; }
+
+    #pool-calculator-app .number-input-wrapper { display: flex; }
+    #pool-calculator-app .number-input-with-steppers { flex: 1; border-radius: 0; text-align: center; }
+    #pool-calculator-app .stepper-btn { width: 2.5rem; border: 1px solid #d1d5db; background: #f9fafb; cursor: pointer; font-weight: bold; }
+    #pool-calculator-app .stepper-btn.decrease { border-radius: 0.375rem 0 0 0.375rem; border-right: none; }
+    #pool-calculator-app .stepper-btn.increase { border-radius: 0 0.375rem 0.375rem 0; border-left: none; }
+
+    #pool-calculator-app .error-message { color: #dc2626; font-size: 0.875rem; display: none; margin-top: 0.5rem; }
+    #pool-calculator-app .error-message.show { display: flex; align-items: center; }
+    #pool-calculator-app .error-message svg { width: 1rem; height: 1rem; margin-right: 0.25rem; }
+    #pool-calculator-app .field-error { border-color: #ef4444 !important; }
+    #pool-calculator-app .hidden { display: none !important; }
+
+    /* Range-bracket slider */
+    #pool-calculator-app .range-slider { padding: 0.5rem 0.75rem 2rem; user-select: none; }
+    #pool-calculator-app .range-empty { color: #9ca3af; font-size: 0.875rem; font-style: italic; padding: 0.75rem 0; text-align: center; }
+    #pool-calculator-app .range-readout { font-size: 0.875rem; font-weight: 600; color: #2563eb; margin-bottom: 1.25rem; min-height: 1.25rem; }
+    #pool-calculator-app .range-readout .range-readout-empty { color: #9ca3af; font-weight: 400; font-style: italic; }
+    #pool-calculator-app .range-track { position: relative; height: 6px; background: #e5e7eb; border-radius: 3px; cursor: pointer; outline: none; }
+    #pool-calculator-app .range-track:focus-visible { box-shadow: 0 0 0 3px rgba(59,130,246,0.35); }
+    #pool-calculator-app .range-fill { position: absolute; top: 0; height: 100%; background: #93c5fd; border-radius: 3px; display: none; }
+    #pool-calculator-app .range-fill.show { display: block; }
+    #pool-calculator-app .range-tick { position: absolute; top: 50%; width: 2px; height: 14px; background: #9ca3af; transform: translate(-50%, -50%); border-radius: 1px; pointer-events: none; }
+    #pool-calculator-app .range-tick-label { position: absolute; top: 16px; transform: translateX(-50%); font-size: 0.75rem; color: #6b7280; white-space: nowrap; pointer-events: none; }
+    #pool-calculator-app .range-handle { position: absolute; top: 50%; left: 0; width: 18px; height: 18px; background: #fff; border: 3px solid #3b82f6; border-radius: 50%; transform: translate(-50%, -50%); box-shadow: 0 1px 3px rgba(0,0,0,0.2); display: none; }
+    #pool-calculator-app .range-handle.show { display: block; }
+    #pool-calculator-app .range-error .range-track { box-shadow: 0 0 0 2px #ef4444; }
+</style>
+
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+
+<div id="pool-calculator-app">
+    <div class="container">
+        <div class="header">
+            <h1>Cenová kalkulačka prekrytia bazéna</h1>
+            <p>Výpočet ceny je orientačný. Konečná cena závisí od presnej konfigurácie a obhliadky</p>
+        </div>
+
+        <div id="loadingIndicator" class="loading-container">
+            <div class="loading-content">
+                <div class="loading-spinner"></div>
+                <span class="loading-text">Načítavanie konfigurácie zastrešenia z Excelu...</span>
+            </div>
+        </div>
+
+        <div id="calculatorContainer" class="calculator-grid hidden">
+            <div id="calculatorForm" class="card">
+                <h2 style="margin-top: 0">Parametre zastrešenia</h2>
+                <form id="poolForm" style="margin-bottom: 0" novalidate>
+
+                    <div class="form-group">
+                        <label for="poolModel" class="form-label">Model zastrešenia <span class="required">*</span></label>
+                        <select id="poolModel" name="poolModel" class="form-select">
+                            <option value="">Vyberte model zastrešenia...</option>
+                        </select>
+                        <div id="poolModel-error" class="error-message">Prosím vyberte model</div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="polyType" class="form-label">Typ polykarbonátu <span class="required">*</span></label>
+                        <select id="polyType" name="polyType" class="form-select">
+                            <option value="">Vyberte typ polykarbonátu...</option>
+                        </select>
+                        <div id="polyType-error" class="error-message">Prosím vyberte typ polykarbonátu</div>
+                        <div id="polyType-locked-hint" class="form-help hidden" style="color:#666;">Pre tento model je dostupný iba Číry polykarbonát.</div>
+                    </div>
+
+                    <div class="form-group" style="margin-bottom: 2rem">
+                        <label for="dimensions" class="form-label">Rozmery – dĺžka × šírka (m) <span class="required">*</span></label>
+                        <select id="dimensions" name="dimensions" class="form-select">
+                            <option value="">Vyberte rozmery...</option>
+                        </select>
+                        <div id="dimensions-error" class="error-message">Vyberte rozmery</div>
+                    </div>
+
+                    <button type="submit" class="btn-link">Vypočítať cenu</button>
+                </form>
+            </div>
+
+            <div id="resultsSection" class="results-card">
+                <div class="results-placeholder">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
+                    <p>Vyplňte formulár pre zobrazenie výsledkov</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let configState = { polyTypes: [], models: [] };
+
+    function showLoading(show) {
+        document.getElementById('loadingIndicator').classList.toggle('show', show);
+    }
+
+    function showFieldError(fieldId, errorId) {
+        const field = document.getElementById(fieldId);
+        if (field) field.classList.add('field-error');
+        const slider = document.getElementById(fieldId + 'Slider');
+        if (slider) slider.classList.add('range-error');
+        document.getElementById(errorId).classList.add('show');
+    }
+
+    function clearValidationErrors() {
+        ['poolModel', 'polyType', 'dimensions'].forEach(id => {
+            const field = document.getElementById(id);
+            const err = document.getElementById(id + '-error');
+            const slider = document.getElementById(id + 'Slider');
+            if (field) field.classList.remove('field-error');
+            if (slider) slider.classList.remove('range-error');
+            if (err) err.classList.remove('show');
+        });
+    }
+
+    function formatNum(n) {
+        return Number(n).toLocaleString('sk-SK', { maximumFractionDigits: 2 });
+    }
+
+    // --- Range-bracket slider (currently hidden, kept for future use) ---
+    // Numbered ticks are dividers (not selectable); the selectable stops are
+    // the segments BETWEEN two adjacent ticks. The chosen segment writes its
+    // upper step value into the hidden input, which is exactly the bracket
+    // ceilIndex() prices against.
+    function buildRangeSlider(sliderEl, steps) {
+        const hidden = document.getElementById(sliderEl.dataset.target);
+        hidden.value = '';
+        sliderEl.innerHTML = '';
+        sliderEl.classList.remove('range-error');
+
+        if (!steps || steps.length < 2) {
+            sliderEl.innerHTML = '<div class="range-empty">Vyberte najprv model</div>';
+            return;
+        }
+
+        const N = steps.length;
+        const lastTick = N - 1;          // tick positions span 0..lastTick
+        const segments = N - 1;          // selectable gaps between ticks
+        let selected = null;
+
+        const readout = document.createElement('div');
+        readout.className = 'range-readout';
+        readout.innerHTML = '<span class="range-readout-empty">Posunutím vyberte rozmer</span>';
+
+        const track = document.createElement('div');
+        track.className = 'range-track';
+        track.tabIndex = 0;
+        track.setAttribute('role', 'slider');
+
+        const fill = document.createElement('div');
+        fill.className = 'range-fill';
+        track.appendChild(fill);
+
+        const handle = document.createElement('div');
+        handle.className = 'range-handle';
+        track.appendChild(handle);
+
+        steps.forEach((val, i) => {
+            const pos = (i / lastTick) * 100;
+            const tick = document.createElement('div');
+            tick.className = 'range-tick';
+            tick.style.left = pos + '%';
+            track.appendChild(tick);
+
+            const lbl = document.createElement('div');
+            lbl.className = 'range-tick-label';
+            lbl.style.left = pos + '%';
+            lbl.textContent = formatNum(val);
+            track.appendChild(lbl);
+        });
+
+        sliderEl.appendChild(readout);
+        sliderEl.appendChild(track);
+
+        function setSegment(seg) {
+            seg = Math.max(0, Math.min(segments - 1, seg));
+            selected = seg;
+            sliderEl.classList.remove('range-error');
+
+            const lo = (seg / lastTick) * 100;
+            const hi = ((seg + 1) / lastTick) * 100;
+            const center = (lo + hi) / 2;
+
+            handle.classList.add('show');
+            handle.style.left = center + '%';
+            fill.classList.add('show');
+            fill.style.left = lo + '%';
+            fill.style.width = (hi - lo) + '%';
+
+            readout.textContent = formatNum(steps[seg]) + ' – ' + formatNum(steps[seg + 1]) + ' m';
+            track.setAttribute('aria-valuetext', readout.textContent);
+
+            // upper bound of the bracket = the value ceilIndex() resolves to
+            hidden.value = steps[seg + 1];
+        }
+
+        function segmentFromClientX(clientX) {
+            const rect = track.getBoundingClientRect();
+            let frac = (clientX - rect.left) / rect.width;
+            frac = Math.max(0, Math.min(1, frac));
+            return Math.floor(frac * lastTick);
+        }
+
+        let dragging = false;
+        track.addEventListener('pointerdown', e => {
+            dragging = true;
+            track.setPointerCapture(e.pointerId);
+            track.focus();
+            setSegment(segmentFromClientX(e.clientX));
+        });
+        track.addEventListener('pointermove', e => {
+            if (dragging) setSegment(segmentFromClientX(e.clientX));
+        });
+        track.addEventListener('pointerup', e => {
+            dragging = false;
+            if (track.hasPointerCapture(e.pointerId)) track.releasePointerCapture(e.pointerId);
+        });
+        track.addEventListener('keydown', e => {
+            if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+                setSegment(selected === null ? 0 : selected + 1); e.preventDefault();
+            } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+                setSegment(selected === null ? 0 : selected - 1); e.preventDefault();
+            }
+        });
+    }
+
+    // Rebuild the (currently hidden) sliders. Kept for future use.
+    function rebuildSliders() {
+        const sel = document.getElementById('poolModel').value;
+        const model = configState.models.find(m => m.key === sel) || configState.models[0];
+        const wSlider = document.getElementById('widthSlider');
+        const lSlider = document.getElementById('lengthSlider');
+        if (!wSlider || !lSlider) return; // sliders are hidden / not in DOM
+        buildRangeSlider(wSlider, model && model.pricing.widthSteps);
+        buildRangeSlider(lSlider, model && model.pricing.lengthSteps);
+    }
+
+    // Fill the single dimensions <select> with every width × length pair that
+    // has a filled price in the table. Each option value is the cell indices
+    // "i:j" so the price can be looked up directly.
+    function rebuildDimensionOptions() {
+        // Use the picked model, otherwise fall back to the first model in configState
+        const sel = document.getElementById('poolModel').value;
+        if (sel === 'custom') return;
+        const model = configState.models.find(m => m.key === sel) || configState.models[0];
+        const dimSel = document.getElementById('dimensions');
+        const prevVal = dimSel.value;
+
+        dimSel.innerHTML = '';
+        dimSel.add(new Option('Vyberte rozmery...', ''));
+        if (!model) return;
+
+        const { widthSteps, lengthSteps, table } = model.pricing;
+        widthSteps.forEach((w, i) => {
+            lengthSteps.forEach((l, j) => {
+                if (table[i] && table[i][j] != null) {
+                    dimSel.add(new Option(formatNum(l) + ' × ' + formatNum(w) + ' m', i + ':' + j));
+                }
+            });
+        });
+        dimSel.add(new Option('Iné rozmery', 'custom'));
+        if (prevVal && Array.from(dimSel.options).some(o => o.value === prevVal)) dimSel.value = prevVal;
+    }
+
+    function showCustomSizeMessage() {
+        document.getElementById('resultsSection').innerHTML = `
+            <div class="alert alert-blue">
+                <h3>Nezáväzná cenová ponuka</h3>
+                <p style="margin:0 0 1rem;">Pre tieto rozmery vám radi vypracujeme individuálnu ponuku. Kontaktujte nás prostredníctvom nášho formulára.</p>
+                <a href="https://oceanik.sk/nezavazna-ponuka/" class="btn-link">Nezáväzná ponuka</a>
+            </div>`;
+    }
+
+    function slugify(str) {
+        return String(str ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    }
+
+    function ceilIndex(steps, value) {
+        for (let i = 0; i < steps.length; i++) {
+            if (value <= steps[i]) return i;
+        }
+        return -1;
+    }
+
+    async function loadConfigFile() {
+        showLoading(true);
+        try {
+            // UNCOMMENTED AND FIXED GOOGLE SHEETS FETCH
+            const sheetUrl = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSOn4v7JOgJRiF_5e9DDaEGSbxhSW4YRbsWRXQqD2z5o5UHFK4h1qblL6XVaDOpGK09ByyLcCV7RZFD/pub?gid=1134608676&single=true&output=csv';
+            const response = await fetch(sheetUrl);
+
+            if (!response.ok) throw new Error('Nepodarilo sa načítať Google Sheet.');
+
+            const text = await response.text();
+            const workbook = XLSX.read(text, {type: 'string'});
+            const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+            const rows = XLSX.utils.sheet_to_json(firstSheet, {header: 1});
+
+            parseExcelRows(rows);
+            populateFormOptions();
+            rebuildDimensionOptions();
+            updatePolyTypeState();
+            loadFromQueryParams();
+            document.getElementById('calculatorContainer').classList.remove('hidden');
+        } catch (err) {
+            console.error('Fetch Error:', err);
+            document.getElementById('calculatorContainer').innerHTML = '<div class="alert alert-red"><h3>Chyba spojenia</h3><p>Nepodarilo sa načítať cenník.</p></div>';
+            document.getElementById('calculatorContainer').classList.remove('hidden');
+        } finally {
+            showLoading(false);
+        }
+    }
+
+    function parseExcelRows(rows) {
+        let state = { polyTypes: [], models: [] };
+        let r = 0;
+
+        while (r < rows.length && (!rows[r] || rows[r].every(v => !v))) r++;
+        if (r < rows.length && String(rows[r][0]).toLowerCase().includes('typ polykarbon')) {
+            for (let c = 1; c < rows[r].length; c++) {
+                if (!rows[r][c]) continue;
+                let parts = String(rows[r][c]).split('=');
+                if (parts[0]) state.polyTypes.push({ key: slugify(parts[0]), text: parts[0].trim(), multiplier: parseFloat(parts[1]?.replace(',','.')) || 1 });
+            }
+            r++;
+        }
+
+        while (r < rows.length) {
+            if (rows[r] && String(rows[r][0]).toLowerCase() === 'model') {
+                let modelName = String(rows[r][1] || '').trim();
+                r++;
+                let lengthSteps = [];
+                for (let c = 1; c < rows[r].length; c++) {
+                    let num = parseFloat(String(rows[r][c]).replace(',', '.'));
+                    if (!isNaN(num)) lengthSteps.push(num);
+                }
+                r++;
+                let widthSteps = [], table = [];
+                while (r < rows.length && rows[r] && rows[r][0] && String(rows[r][0]).toLowerCase() !== 'model') {
+                    let wNum = parseFloat(String(rows[r][0]).replace(',', '.'));
+                    if (!isNaN(wNum)) {
+                        widthSteps.push(wNum);
+                        let rowPrices = [];
+                        for (let c = 1; c < rows[r].length; c++) {
+                            let p = parseFloat(String(rows[r][c]).replace(',', '.'));
+                            rowPrices.push(isNaN(p) ? null : p);
+                        }
+                        while(rowPrices.length < lengthSteps.length) rowPrices.push(null);
+                        table.push(rowPrices.slice(0, lengthSteps.length));
+                    }
+                    r++;
+                }
+                state.models.push({ key: slugify(modelName), text: modelName, pricing: { widthSteps, lengthSteps, table } });
+                continue;
+            }
+            r++;
+        }
+        configState = state;
+    }
+
+    function populateFormOptions() {
+        const mSel = document.getElementById('poolModel'), pSel = document.getElementById('polyType');
+        configState.models.forEach(m => mSel.add(new Option(m.text, m.key)));
+        mSel.add(new Option('Iný model', 'custom'));
+        configState.polyTypes.forEach(p => pSel.add(new Option(p.text, p.key)));
+    }
+
+    function updatePolyTypeState() {
+        const modelKey = document.getElementById('poolModel').value;
+        const pSel = document.getElementById('polyType');
+        const isKlasikLux = modelKey === 'klasik-lux' || modelKey === 'custom';
+
+        const hint = document.getElementById('polyType-locked-hint');
+        if (modelKey && !isKlasikLux) {
+            const ciryOpt = Array.from(pSel.options).find(o => o.value === 'ciry');
+            if (ciryOpt) pSel.value = 'ciry';
+            pSel.disabled = true;
+            hint.classList.remove('hidden');
+        } else {
+            pSel.disabled = false;
+            hint.classList.add('hidden');
+        }
+    }
+
+    function calculateCost() {
+        clearValidationErrors();
+        const fd = new FormData(document.getElementById('poolForm'));
+        const mKey = fd.get('poolModel'), pKey = document.getElementById('polyType').value;
+        const dimVal = fd.get('dimensions');
+
+        if (mKey === 'custom' || dimVal === 'custom') { showCustomSizeMessage(); return; }
+
+        let err = false;
+        if (!mKey) { showFieldError('poolModel', 'poolModel-error'); err = true; }
+        if (!pKey) { showFieldError('polyType', 'polyType-error'); err = true; }
+        if (!dimVal) { showFieldError('dimensions', 'dimensions-error'); err = true; }
+        if (err) return;
+
+        const model = configState.models.find(m => m.key === mKey);
+        const poly = configState.polyTypes.find(p => p.key === pKey);
+
+        // dimensions value is the cell indices "i:j" — look up the price directly.
+        const [ci, ri] = String(dimVal).split(':').map(Number);
+        const w = model.pricing.widthSteps[ci], l = model.pricing.lengthSteps[ri];
+
+        const res = document.getElementById('resultsSection');
+        const cell = model.pricing.table[ci] && model.pricing.table[ci][ri];
+        if (cell == null) {
+            res.innerHTML = '<div class="alert alert-red"><h3>Chyba nacenenia</h3><p>Pre tieto rozmery neexistuje tabuľková cena.</p></div>';
+            return;
+        }
+
+        const price = cell * poly.multiplier;
+        const ciryNote = mKey === 'klasik-lux' && pKey === 'ciry'
+            ? '<div style="margin-block:0.5rem;font-size:0.875rem;color:#666;">Číry polykarbonát je za príplatok.</div>'
+            : '';
+        res.innerHTML = `
+            <div class="alert alert-blue">
+                <h3>Parametre</h3>
+                <div class="alert-row"><span>Model:</span> <strong>${model.text}</strong></div>
+                <div class="alert-row"><span>Rozmery:</span> <strong>${formatNum(l)}m × ${formatNum(w)}m</strong></div>
+            </div>
+            <div class="alert alert-green" style="margin-bottom: 0;">
+                <h3>Odhadovaná Cena</h3>
+                <div class="alert-row"><span class="alert-price">S DPH (20%):</span> <span class="alert-price">${Math.round(price * 1.2).toLocaleString('sk-SK')} €</span></div>
+                <div class="alert-row"><span>Bez DPH:</span> <span>${Math.round(price).toLocaleString('sk-SK')} €</span></div>
+            </div>
+            ${ciryNote}
+            <a href="https://oceanik.sk/nezavazna-ponuka/" class="btn-link">Vyžiadať cenovú ponuku</a>`;
+    }
+
+    function saveToQueryParams() {
+        const params = new URLSearchParams(window.location.search);
+        const model = document.getElementById('poolModel').value;
+        const poly = document.getElementById('polyType').value;
+        const dim = document.getElementById('dimensions').value;
+        if (model) params.set('model', model); else params.delete('model');
+        if (poly) params.set('poly', poly); else params.delete('poly');
+        if (dim) params.set('dim', dim); else params.delete('dim');
+        history.replaceState(null, '', window.location.pathname + (params.toString() ? '?' + params.toString() : ''));
+    }
+
+    function loadFromQueryParams() {
+        const params = new URLSearchParams(window.location.search);
+        const model = params.get('model');
+        const poly = params.get('poly');
+        const dim = params.get('dim');
+        if (model) {
+            document.getElementById('poolModel').value = model;
+            rebuildDimensionOptions();
+            updatePolyTypeState();
+        }
+        if (poly) document.getElementById('polyType').value = poly;
+        if (dim) document.getElementById('dimensions').value = dim;
+    }
+
+    // Initialize application immediately (Safer for WordPress than DOMContentLoaded)
+    function initApp() {
+        if (!document.getElementById('poolForm')) return;
+
+        loadConfigFile();
+
+        document.getElementById('poolForm').addEventListener('submit', e => { e.preventDefault(); calculateCost(); });
+
+        document.getElementById('poolModel').addEventListener('change', function() {
+            rebuildDimensionOptions();
+            updatePolyTypeState();
+            saveToQueryParams();
+        });
+
+        document.getElementById('polyType').addEventListener('change', saveToQueryParams);
+        document.getElementById('dimensions').addEventListener('change', saveToQueryParams);
+    }
+
+    // Run the script
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initApp);
+    } else {
+        initApp();
+    }
+</script>
