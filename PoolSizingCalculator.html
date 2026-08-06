@@ -152,8 +152,7 @@
             </div>
         </div>
 
-        <p style="text-align: center">Vyrábame zastrešenia <strong>na mieru v akýchkoľvek rozmeroch</strong>. Pre nezáväznú cenovú ponuku <a href="https://oceanik.sk/nezavazna-ponuka/">nás neváhajte kontaktovať</a>.</p>
-
+        <p style="text-align: center">Vyrábame zastrešenia bazénov <strong>na mieru v akýchkoľvek rozmeroch</strong>. Pre nezáväznú cenovú ponuku <a href="https://oceanik.sk/nezavazna-ponuka/">nás neváhajte kontaktovať</a>.</p>
     </div>
 </div>
 
@@ -301,8 +300,9 @@
         const wSlider = document.getElementById('widthSlider');
         const lSlider = document.getElementById('lengthSlider');
         if (!wSlider || !lSlider) return; // sliders are hidden / not in DOM
-        buildRangeSlider(wSlider, model && model.pricing.widthSteps);
-        buildRangeSlider(lSlider, model && model.pricing.lengthSteps);
+        const pricing = modelPricing(model, document.getElementById('polyType').value);
+        buildRangeSlider(wSlider, pricing && pricing.widthSteps);
+        buildRangeSlider(lSlider, pricing && pricing.lengthSteps);
     }
 
     // Fill the single dimensions <select> with every width × length pair that
@@ -318,13 +318,14 @@
 
         dimSel.innerHTML = '';
         dimSel.add(new Option('Vyberte rozmery...', ''));
-        if (!model) return;
+        const pricing = modelPricing(model, document.getElementById('polyType').value);
+        if (!pricing) return;
 
-        const { widthSteps, lengthSteps, table } = model.pricing;
+        const { widthSteps, lengthSteps, table } = pricing;
         widthSteps.forEach((w, i) => {
             lengthSteps.forEach((l, j) => {
                 if (table[i] && table[i][j] != null) {
-                    dimSel.add(new Option('do ' + Math.floor(l) + ' × ' + Math.floor(w) + ' m', i + ':' + j));
+                    dimSel.add(new Option(Math.floor(l) + ' × ' + Math.floor(w) + ' m', i + ':' + j));
                 }
             });
         });
@@ -373,8 +374,8 @@
 
             parseExcelRows(rows);
             populateFormOptions();
-            rebuildDimensionOptions();
             updatePolyTypeState();
+            rebuildDimensionOptions();
             loadFromQueryParams();
             if (allFieldsFilled()) calculateCost();
             document.getElementById('calculatorContainer').classList.remove('hidden');
@@ -387,22 +388,45 @@
         }
     }
 
+    // The offered polycarbonate types are fixed — the sheet only says which of
+    // them a given price table belongs to (the "// <typ>" suffix of its header).
+    const POLY_TYPES = [
+        { key: 'dutinkovy', text: 'Dutinkový 8mm' },
+        { key: 'ciry', text: 'Plný číry 4mm' }
+    ];
+
+    // Map a sheet spelling ("dutinkový", "Klasik lux// číry") onto a fixed key.
+    function resolvePolyKey(name) {
+        const slug = slugify(name);
+        if (!slug) return '';
+        const hit = POLY_TYPES.find(p => slug === p.key || slug.startsWith(p.key + '-'));
+        return hit ? hit.key : '';
+    }
+
+    // Pricing table of a model for the given polycarbonate type. Models whose
+    // table header carries no "// <polykarbonát>" suffix are stored under '*'
+    // and are used for every polycarbonate type.
+    function modelPricing(model, polyKey) {
+        if (!model) return null;
+        return model.variants[polyKey] || model.variants['*'] || model.variants[model.polyKeys[0]] || null;
+    }
+
     function parseExcelRows(rows) {
-        let state = { polyTypes: [], models: [] };
+        let state = { polyTypes: POLY_TYPES.map(p => ({ ...p })), models: [] };
         let r = 0;
 
         while (r < rows.length && (!rows[r] || rows[r].every(v => !v))) r++;
-        if (r < rows.length && String(rows[r][0]).toLowerCase().includes('typ polykarbon')) {
-            for (let c = 1; c < rows[r].length; c++) {
-                if (!rows[r][c]) continue;
-                let parts = String(rows[r][c]).split('=');
-                if (parts[0]) state.polyTypes.push({ key: slugify(parts[0]), text: parts[0].trim(), multiplier: parseFloat(parts[1]?.replace(',','.')) || 1 });
-            }
-            r++;
-        }
+        // Skip a legacy "typ polykarbonátu" row — the types are no longer read from it.
+        if (r < rows.length && String(rows[r][0]).toLowerCase().includes('typ polykarbon')) r++;
         while (r < rows.length) {
             if (rows[r] && String(rows[r][0]).toLowerCase() === 'model') {
-                let modelName = String(rows[r][1] || '').trim();
+                // A header may be "Klasik lux// dutinkový" — the part before the
+                // "//" is the model name, the part after it the polycarbonate
+                // type this table prices. Tables without it price every type.
+                const header = String(rows[r][1] || '').trim();
+                const slashIdx = header.indexOf('//');
+                let modelName = (slashIdx >= 0 ? header.slice(0, slashIdx) : header).trim();
+                const polyKey = slashIdx >= 0 ? (resolvePolyKey(header.slice(slashIdx + 2)) || '*') : '*';
                 r++;
                 let lengthSteps = [];
                 for (let c = 1; c < rows[r].length; c++) {
@@ -425,7 +449,14 @@
                     }
                     r++;
                 }
-                state.models.push({ key: slugify(modelName), text: modelName, pricing: { widthSteps, lengthSteps, table } });
+                const mKey = slugify(modelName);
+                let model = state.models.find(m => m.key === mKey);
+                if (!model) {
+                    model = { key: mKey, text: modelName, variants: {}, polyKeys: [] };
+                    state.models.push(model);
+                }
+                model.variants[polyKey] = { widthSteps, lengthSteps, table };
+                if (polyKey !== '*' && !model.polyKeys.includes(polyKey)) model.polyKeys.push(polyKey);
                 continue;
             }
             r++;
@@ -443,12 +474,19 @@
     function updatePolyTypeState() {
         const modelKey = document.getElementById('poolModel').value;
         const pSel = document.getElementById('polyType');
-        const isKlasikLux = modelKey === 'klasik-lux' || modelKey === 'custom';
+        const model = configState.models.find(m => m.key === modelKey);
+        // A model priced by a single table offers a single polycarbonate type.
+        const keys = model ? model.polyKeys : [];
+        const locked = !!modelKey && modelKey !== 'custom' && keys.length <= 1;
 
         const hint = document.getElementById('polyType-locked-hint');
-        if (modelKey && !isKlasikLux) {
-            const ciryOpt = Array.from(pSel.options).find(o => o.value === 'ciry');
-            if (ciryOpt) pSel.value = 'ciry';
+        if (locked) {
+            const onlyKey = keys[0] || 'ciry';
+            const opt = Array.from(pSel.options).find(o => o.value === onlyKey);
+            if (opt) {
+                pSel.value = onlyKey;
+                hint.textContent = 'Pre tento model je dostupný iba polykarbonát ' + opt.text.toLowerCase() + '.';
+            }
             pSel.disabled = true;
             hint.classList.remove('hidden');
         } else {
@@ -472,24 +510,24 @@
         if (err) return;
 
         const model = configState.models.find(m => m.key === mKey);
-        const poly = configState.polyTypes.find(p => p.key === pKey);
+        const pricing = modelPricing(model, pKey);
+        const res = document.getElementById('resultsSection');
+        if (!pricing) {
+            res.innerHTML = '<div class="alert alert-red"><h3>Chyba nacenenia</h3><p>Pre túto kombináciu neexistuje cenník.</p></div>';
+            return;
+        }
 
         // dimensions value is the cell indices "i:j" — look up the price directly.
         const [ci, ri] = String(dimVal).split(':').map(Number);
-        const w = model.pricing.widthSteps[ci], l = model.pricing.lengthSteps[ri];
+        const w = pricing.widthSteps[ci], l = pricing.lengthSteps[ri];
 
-        const res = document.getElementById('resultsSection');
-        const cell = model.pricing.table[ci] && model.pricing.table[ci][ri];
+        const cell = pricing.table[ci] && pricing.table[ci][ri];
         if (cell == null) {
             res.innerHTML = '<div class="alert alert-red"><h3>Chyba nacenenia</h3><p>Pre tieto rozmery neexistuje tabuľková cena.</p></div>';
             return;
         }
 
-        const isKlasikLux = mKey === 'klasik-lux';
-        const price = isKlasikLux ? cell * poly.multiplier : cell;
-        const ciryNote = isKlasikLux && pKey === 'ciry'
-            ? '<div style="margin-block:0.5rem;font-size:0.875rem;color:#666;">Pri modeli Klasik Lux je číry polykarbonát dostupný za príplatok.</div>'
-            : (!isKlasikLux ? '<div style="margin-block:0.5rem;font-size:0.875rem;color:#666;">Tento model sa vyrába výhradne s čírym polykarbonátom.</div>' : '');
+        const price = cell;
         res.innerHTML = `
             <div class="alert alert-blue">
                 <h3>Parametre</h3>
@@ -501,7 +539,6 @@
                 <div class="alert-row"><span class="alert-price">S DPH (23%):</span> <span class="alert-price">${Math.round(price * 1.23).toLocaleString('sk-SK')} €</span></div>
                 <div class="alert-row"><span>Bez DPH:</span> <span>${Math.round(price).toLocaleString('sk-SK')} €</span></div>
             </div>
-            ${ciryNote}
             <a href="https://oceanik.sk/nezavazna-ponuka/" class="btn-link">Vyžiadať cenovú ponuku</a>`;
     }
 
@@ -521,12 +558,12 @@
         const model = params.get('model');
         const poly = params.get('poly');
         const dim = params.get('dim');
-        if (model) {
-            document.getElementById('poolModel').value = model;
-            rebuildDimensionOptions();
-            updatePolyTypeState();
-        }
+        if (model) document.getElementById('poolModel').value = model;
         if (poly) document.getElementById('polyType').value = poly;
+        if (model || poly) {
+            updatePolyTypeState();
+            rebuildDimensionOptions();
+        }
         if (dim) document.getElementById('dimensions').value = dim;
     }
 
@@ -546,13 +583,14 @@
         document.getElementById('poolForm').addEventListener('submit', e => { e.preventDefault(); calculateCost(); });
 
         document.getElementById('poolModel').addEventListener('change', function() {
-            rebuildDimensionOptions();
             updatePolyTypeState();
+            rebuildDimensionOptions();
             saveToQueryParams();
             if (allFieldsFilled()) calculateCost();
         });
 
         document.getElementById('polyType').addEventListener('change', function() {
+            rebuildDimensionOptions();
             saveToQueryParams();
             if (allFieldsFilled()) calculateCost();
         });
